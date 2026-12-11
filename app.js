@@ -160,4 +160,5 @@ if('serviceWorker' in navigator) window.addEventListener('load',async()=>{
   try{ const registrations=await navigator.serviceWorker.getRegistrations(); await Promise.all(registrations.map(registration=>registration.unregister())); }
   catch{}
 });
-renderMatches(); renderRoster(); renderCourses(); loadClubStats();
+renderMatches(); renderRoster(); renderCourses();
+// The league module owns active competition data. No asynchronous legacy override.
