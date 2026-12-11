@@ -8,10 +8,8 @@
   const $$ = (s, root = document) => [...root.querySelectorAll(s)];
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const stamp = () => new Date().toLocaleString('es-ES', {dateStyle:'short', timeStyle:'short'});
-  const blankState = {team:'Canterbury School', category:'Cadete A Femenina · Competición Autonómica · FCB 2026/27', coach:'Entrenador/a', nextOpponent:'Cajasiete Fundación CB Canarias', nextMatchDate:'2026-11-01', reports:[], sessionNotes:[], escalations:[], players:{}, reviewedCourses:[]};
+  const blankState = {team:'Canterbury School', category:'Cadete A Femenina · Competición Autonómica · FCB 2026/27', coach:'Entrenador/a', nextOpponent:'', nextMatchDate:'', reports:[], sessionNotes:[], escalations:[], players:{}, reviewedCourses:[]};
   let app = readState();
-  let pilot = null;
-  let rivalScout = null;
   let recognition = null;
   let capture = null;
   let audioContext = null;
@@ -42,7 +40,8 @@
     if ($('#notesMount article p')) $('#notesMount article p').textContent = 'Cancha puede generar una propuesta desde la consulta y los datos locales. Revísala antes de guardarla o compartirla.';
     if ($('#copyNoteFormat')) $('#copyNoteFormat').textContent = 'Copiar plantilla (opcional)';
     $('#view-equipo .team-layout')?.insertAdjacentHTML('afterend', `<article class="panel player-fiche-panel"><div class="panel-title"><div><span class="eyebrow">SEGUIMIENTO INDIVIDUAL</span><h3>Ficha por dorsal</h3></div><span class="tag">Revisión del entrenador</span></div><div class="unified-form"><label>Dorsal <select id="ficheDorsal"><option value="">Selecciona dorsal</option></select></label><label>Objetivo individual <input id="ficheGoal" placeholder="Conducta o habilidad entrenable"></label><label class="wide">Dato u observación que lo sustenta <textarea id="ficheObservation" placeholder="Fecha, partido o situación observable"></textarea></label><label class="wide">Recomendación del agente revisada <textarea id="ficheRecommendation" placeholder="Tarea, conversación y cómo revisar si ayuda"></textarea></label><div class="wide form-actions"><button id="savePlayerFiche" class="primary-btn" type="button">Guardar ficha</button><button id="exportPlayerFiches" class="outline-btn" type="button">Exportar fichas</button></div></div><div id="playerFicheList" class="compact-list"></div></article>`);
-    $('#view-analisis .table-panel')?.insertAdjacentHTML('afterend', `<article class="panel weekly-report-panel"><div class="panel-title"><div><span class="eyebrow">BORRADOR PARA REVISIÓN</span><h3>Preparación semanal</h3></div><span class="tag">Con datos disponibles</span></div><div class="unified-form weekly-controls"><label>Próximo rival <input id="nextRivalInput" placeholder="Pendiente de confirmar"></label><label>Fecha <input id="nextRivalDate" type="date"></label><div class="form-actions"><button class="primary-btn" id="saveNextMatch" type="button">Guardar partido</button><button class="outline-btn" id="makeWeeklyReport" type="button">Generar borrador</button></div></div><div id="weeklyReport" class="weekly-report-body"><p class="empty-state">Completa el rival y la fecha desde el calendario oficial para preparar el informe.</p></div></article>`);
+    $('#view-analisis .section-head')?.insertAdjacentHTML('afterend', `<article id="leaguePanel" class="panel league-panel"><div class="panel-title"><div><span class="eyebrow">JORNADA Y TEMPORADA</span><h3>Seguimiento de liga</h3></div><a class="outline-btn" href="${league.sourceURL}" target="_blank" rel="noopener noreferrer">Abrir FCB</a></div><div id="leagueSnapshot"><p>Cargando copia oficial…</p></div><div class="form-actions"><label class="outline-btn file-label">Importar actualización JSON<input id="leagueImport" type="file" accept=".json,application/json"></label><button id="leagueExport" type="button" class="outline-btn">Exportar copia colectiva</button></div><p id="leagueStatus" aria-live="polite"></p></article>`);
+    $('#view-analisis .table-panel')?.insertAdjacentHTML('afterend', `<article class="panel weekly-report-panel"><div class="panel-title"><div><span class="eyebrow">BORRADOR PARA REVISIÓN</span><h3>Preparación semanal</h3></div><button id="makeWeeklyReport" class="outline-btn" type="button">Actualizar informe</button></div><div id="weeklyReport" class="weekly-report-body"><p>Preparando el informe a partir de la liga…</p></div></article>`);
     $('#matchFormMount').innerHTML = `<div class="unified-grid"><article class="panel"><h3>Datos del encuentro</h3><div class="unified-form">
       <label>Fecha <input id="matchDate" type="date"></label><label>Rival <input id="matchOpponent" placeholder="Nombre del equipo rival"></label>
       <label>Competición y jornada <input id="matchCompetition" value="Cadete Femenina Autonómica"></label><label>Localía <select id="matchVenue"><option>Local</option><option>Visitante</option></select></label>
@@ -57,25 +56,27 @@
       <label>Título <input id="sessionTitle" placeholder="Situación o acuerdo"></label><label>Tipo <select id="sessionType"><option value="entrenamiento">Entrenamiento</option><option value="clima">Clima y convivencia</option><option value="formacion">Necesidad de formación</option><option value="proteccion">Protección y buen trato</option><option value="especialista">Valorar apoyo especializado</option><option value="familias">Comunicación con familias</option></select></label>
       <label>Prioridad <select id="sessionPriority"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta · revisión prioritaria</option></select></label>
       <label class="wide">Nota y siguiente acción <textarea id="sessionBody" placeholder="Hecho observable:\nPauta acordada:\nPróxima comprobación:\nFuente o base:"></textarea></label>
-      <label class="wide check-row"><input id="escalateSession" type="checkbox"> Compartir resumen con coordinación</label>
+      <label class="wide check-row"><input id="escalateSession" type="checkbox"> Crear borrador local para coordinación</label>
       <div class="wide form-actions"><button class="primary-btn" id="saveSessionNote" type="button">Guardar nota revisada</button><button class="outline-btn" id="copyNoteFormat" type="button">Copiar formato para ChatGPT</button></div>
     </div></article><article class="panel"><h3>Historial de notas</h3><div id="sessionNoteList" class="compact-list"></div></article></div>`;
     $('#managerMount').innerHTML = `<div class="metrics-strip"><div class="metric"><span>Elevaciones abiertas</span><strong id="escalationCount">0</strong></div><div class="metric"><span>Formación solicitada</span><strong id="formationCount">0</strong></div><div class="metric"><span>Apoyo especializado a valorar</span><strong id="specialistCount">0</strong></div></div><article class="panel"><h3>Notas compartidas por el entrenador</h3><p>El registro ayuda a priorizar formación y apoyo. No diagnostica ni sustituye los protocolos del club.</p><div id="escalationList" class="compact-list"></div></article>`;
-    $('#sourcesMount').innerHTML = `<div class="unified-grid"><article class="panel source-card"><h3>Competición y resultados</h3><p>Fuente estadística principal del piloto. Confirma categoría, grupo, fecha de consulta y si el acta está completa.</p><a href="https://gesdeportiva.fcbaloncesto.es/competiciones-6/FederacionCanaria" target="_blank" rel="noreferrer">Abrir Gesdeportiva FCB ↗</a><p class="source-state" id="gesdeportivaStatus">Datos locales de Canterbury cargados; consulta automática de Gesdeportiva pendiente.</p></article><article class="panel source-card"><h3>Normativa FCB</h3><p>Verifica la temporada y la competición. Si el documento aplicable no está disponible, el agente debe indicarlo.</p><a href="https://fcbaloncesto.es/normativa-competicion/" target="_blank" rel="noreferrer">Normativa de competición ↗</a></article><article class="panel source-card"><h3>Metodología de baloncesto</h3><p>Usa principios WABC/FIBA como referencias de enseñanza. Ajusta las tareas a la edad y a lo entrenado.</p><a href="https://about.fiba.basketball/en/wabc-documents" target="_blank" rel="noreferrer">Documentos WABC/FIBA ↗</a></article><article class="panel source-card"><h3>Psicología y comunicación</h3><p>Orientación educativa, no terapia. Prioriza bienestar, pertenencia y buen trato; consulta a coordinación ante riesgos.</p><a href="./docs/FUENTES_PSICOLOGIA_DEPORTIVA.md" target="_blank" rel="noreferrer">Dossier de psicología del proyecto ↗</a><a href="./docs/FUENTES_COMUNICACION_FAMILIAS.md" target="_blank" rel="noreferrer">Dossier de comunicación con familias ↗</a></article></div><article class="panel"><h3>Criterios del agente</h3><ul class="criteria-list"><li>Separa dato registrado, patrón, hipótesis y recomendación.</li><li>Cita fuente, fecha y cobertura; no inventa resultados ni normativa.</li><li>Analiza equipos rivales con datos públicos y suficientes; no etiqueta menores.</li><li>Las estrategias se entrenan antes de recomendarlas para el partido.</li><li>Ofrece apoyo educativo y comunicación respetuosa; no diagnostica ni hace terapia.</li><li>Ante posible violencia, abuso, discriminación o riesgo, prioriza el protocolo de protección del club.</li></ul></article>`;
-    $('#sourcesMount').insertAdjacentHTML('beforeend', `<article class="panel source-card"><h3>Dossieres y criterios integrados</h3><a href="./docs/FUENTES_ESTRATEGIA_BALONCESTO.md" target="_blank" rel="noreferrer">Estrategia de baloncesto ↗</a><a href="./docs/FUENTES_FCB.md" target="_blank" rel="noreferrer">Normativa FCB ↗</a><a href="./docs/FUENTES_PSICOLOGIA_DEPORTIVA.md" target="_blank" rel="noreferrer">Psicología deportiva ↗</a><a href="./docs/FUENTES_COMUNICACION_FAMILIAS.md" target="_blank" rel="noreferrer">Comunicación con familias ↗</a><a href="./docs/CRITERIOS_AGENTE.md" target="_blank" rel="noreferrer">Instrucciones completas del agente ↗</a></article>`);
+    $('#sourcesMount').innerHTML = `<div class="unified-grid"><article class="panel source-card"><h3>Competición y resultados</h3><p>Fuente estadística principal del piloto. Confirma categoría, grupo, fecha de consulta y si el acta está completa.</p><a href="https://gesdeportiva.fcbaloncesto.es/competiciones-6/FederacionCanaria" target="_blank" rel="noreferrer">Abrir Gesdeportiva FCB ↗</a><p class="source-state" id="gesdeportivaStatus">Seguimiento cargado desde una copia contrastada. La propia web no sincroniza Gesdeportiva directamente.</p></article><article class="panel source-card"><h3>Normativa FCB</h3><p>Verifica la temporada y la competición. Si el documento aplicable no está disponible, el agente debe indicarlo.</p><a href="https://fcbaloncesto.es/normativa-competicion/" target="_blank" rel="noreferrer">Normativa de competición ↗</a></article><article class="panel source-card"><h3>Metodología de baloncesto</h3><p>Usa principios WABC/FIBA como referencias de enseñanza. Ajusta las tareas a la edad y a lo entrenado.</p><a href="https://about.fiba.basketball/en/wabc-documents" target="_blank" rel="noreferrer">Documentos WABC/FIBA ↗</a></article><article class="panel source-card"><h3>Psicología y comunicación</h3><p>Orientación educativa, no terapia. Prioriza bienestar, pertenencia y buen trato; consulta a coordinación ante riesgos.</p><a href="https://bjsm.bmj.com/content/49/13/843" target="_blank" rel="noreferrer">COI: desarrollo deportivo juvenil ↗</a><a href="https://www.boe.es/buscar/act.php?id=BOE-A-2021-9347#a48" target="_blank" rel="noreferrer">Protocolo de protección: marco legal ↗</a></article></div><article class="panel"><h3>Criterios del agente</h3><ul class="criteria-list"><li>Separa dato registrado, patrón, hipótesis y recomendación.</li><li>Cita fuente, fecha y cobertura; no inventa resultados ni normativa.</li><li>Analiza equipos rivales con datos públicos y suficientes; no etiqueta menores.</li><li>Las estrategias se entrenan antes de recomendarlas para el partido.</li><li>Ofrece apoyo educativo y comunicación respetuosa; no diagnostica ni hace terapia.</li><li>Ante posible violencia, abuso, discriminación o riesgo, prioriza el protocolo de protección del club.</li></ul></article>`;
+    $('#sourcesMount').insertAdjacentHTML('beforeend', `<article class="panel source-card"><h3>Dossieres y criterios integrados</h3><a href="https://about.fiba.basketball/es/wabc-documents" target="_blank" rel="noreferrer">Estrategia de baloncesto ↗</a><a href="https://fcbaloncesto.es/normativa-competicion/" target="_blank" rel="noreferrer">Normativa FCB ↗</a><a href="https://bjsm.bmj.com/content/49/13/843" target="_blank" rel="noreferrer">Psicología deportiva ↗</a><a href="https://www.boe.es/buscar/act.php?id=BOE-A-2021-9347#a48" target="_blank" rel="noreferrer">Comunicación con familias ↗</a><a href="./docs/SKILL_CANCHA_ENTRENADOR.md" target="_blank" rel="noreferrer">Instrucciones completas del agente ↗</a></article>`);
     const reportInput = $('#matchFile');
     $('#saveMatchReport').onclick = saveMatchReport;
     $('#exportMatchReports').onclick = exportReports;
     $('#saveSessionNote').onclick = saveSessionNote;
     $('#savePlayerFiche').onclick = savePlayerFiche;
     $('#exportPlayerFiches').onclick = exportPlayerFiches;
-    $('#saveNextMatch').onclick = saveNextMatch;
+    $('#leagueImport').onchange=importLeague;
+    $('#leagueExport').onclick=()=>season?download('seguimiento-liga.json',JSON.stringify(season,null,2),'application/json'):toastPlus('Aún no hay una copia de liga.');
     $('#makeWeeklyReport').textContent = 'Actualizar informe';
     $('#makeWeeklyReport').onclick = makeWeeklyReport;
     $('#copyNoteFormat').onclick = async () => { await copyText(noteTemplate()); toastPlus('Formato de nota copiado'); };
     $('#exportData').onclick = exportAll;
     $('#importData').onchange = importAll;
-    $('#resetData').textContent = 'Restaurar copia de seguridad';
+    $('#csvInput').closest('label').hidden=true;
+    $('#resetData').hidden=true;
     $('#resetData').onclick = restoreBackup;
     if ($('#chatgptBtn')) $('#chatgptBtn').onclick = () => sendToChatGPT('');
     $('#copyPrompt').onclick = () => sendToChatGPT('');
@@ -94,50 +95,77 @@
     loadPilotData();
     renderAll();
   }
+  const league=window.CanchaLeague;
+  let season=null;
+  let week=null;
+  const fmt=(d)=>d?d.split('-').reverse().join('/'):'Fecha por confirmar';
+  const tally=(a)=>a?.played?`${a.played} PJ · ${a.wins} V · ${a.losses} D`:'Sin resultados cargados';
+  const resultLine=(m)=>`${m.home} ${m.homeScore}–${m.awayScore} ${m.away}`;
+  function currentWeek(){return season?league.derive(season,league.canaryToday()):null;}
+  function applyLeague(snapshot){
+    season=snapshot; week=currentWeek();
+    app.team=season?.team||blankState.team;
+    app.category=season?`${season.competition} · ${season.group} · ${season.season}`:blankState.category;
+    app.nextOpponent=week?.opponent||'';
+    app.nextMatchDate=week?.next?.date||'';
+    state.teamName=app.team;state.nextOpponent=app.nextOpponent;
+    state.matches=(week?.ownFinals||[]).slice().reverse().map(m=>{
+      const home=m.homeId===season.teamId,f=home?m.homeScore:m.awayScore,a=home?m.awayScore:m.homeScore;
+      return {date:m.date,opponent:home?m.away:m.home,score:`${f}–${a}`,result:f>a?'win':'loss',read:`Jornada ${m.round} · marcador colectivo`};
+    });
+    renderMatches();renderRoster();renderAll();renderLeague();makeWeeklyReport();
+  }
   async function loadPilotData(){
-    try {
-      const response = await fetch('./data/club-stats.json?refresh=20261039', {cache:'no-store'});
-      if (!response.ok) throw new Error('No se pudo leer el archivo local');
-      pilot = await response.json();
-      app.team = pilot.team || blankState.team;
-      app.category = pilot.competition || blankState.category;
-      if (pilot.nextMatch) {
-        app.nextOpponent = pilot.nextMatch.opponent;
-        app.nextMatchDate = pilot.nextMatch.date;
-      }
-      state.teamName = app.team;
-      state.nextOpponent = app.nextOpponent;
-      const dorsals = [...new Set((pilot.playerSignals || []).map(p => Number(p.dorsal)).filter(n => n > 0))].sort((a,b)=>a-b);
-      if (dorsals.length) state.players = dorsals;
-      state.matches = (pilot.documentedMatches || []).map((m, i) => ({date:m.date || `Acta detallada ${i + 1}`,opponent:m.opponent,score:`${m.for}–${m.against}`,result:m.result,read:m.source ? `Estadística local importada · ${m.source}` : 'Estadística local importada; fecha exacta pendiente de asociar.'}));
-      save();
-      renderMatches();
-      renderRoster();
-      renderClubStats();
-      const source = $('#dataSource');
-      if (source) source.textContent = `Fuente local: ${pilot.sourceFiles?.join(', ')} · clasificación ${pilot.classification?.played ?? '—'} partidos · acta detallada ${pilot.documentedMatches?.length ?? 0} partidos · confirmar vigencia`;
-      const status = $('#gesdeportivaStatus');
-      if (status) status.textContent = `Datos cargados de archivos locales (${pilot.documentedMatches?.length ?? 0} actas detalladas). Gesdeportiva se consulta manualmente; no hay sincronización automática.`;
-    } catch (error) {
-      pilot = null;
-      const status = $('#dataSource');
-      if (status) status.textContent = 'Sin datos locales. Importa resultados del equipo y comprueba la fuente.';
-    }
-    try {
-      const response = await fetch('./data/cajasiete-scout.json?refresh=20261039', {cache:'no-store'});
-      if (response.ok) rivalScout = await response.json();
-    } catch { rivalScout = null; }
-    if (rivalScout) app.nextOpponent = rivalScout.team;
-    const rivalPlans = $('#trainingPlans');
-    if (rivalScout && rivalPlans) rivalPlans.innerHTML = (rivalScout.trainingPlan || []).map(p => `<article class="training-plan"><div class="training-plan-top"><h4>${esc(p.title)}</h4><span>${esc(p.duration)}</span></div><p>${esc(p.evidence)}</p><ul>${p.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></article>`).join('');
-    const scope = $('#trainingScope'); if (scope && rivalScout) scope.textContent = `${rivalScout.team} · ${rivalScout.matches.length} actas locales · datos colectivos incompletos`;
-    if (rivalScout) {
-      const source = $('#dataSource');
-      if (source) source.textContent += rivalScout.matches.length ? ` · Rival: ${rivalScout.team}, ${rivalScout.matches.length} acta(s) disponible(s).` : ` · Rival: ${rivalScout.team}; sin acta estadística cargada.`;
-      persist();
-    }
-    renderAll();
-    makeWeeklyReport();
+    let network=null, local=null;
+    try{const r=await fetch('./data/league.json',{cache:'no-store'});if(r.ok)network=league.validate(await r.json());}catch{}
+    try{const raw=localStorage.getItem(league.key);if(raw)local=league.validate(JSON.parse(raw));}catch{}
+    const localWins=local&&(!network||local.provenance!=='ejemplo'&&local.checkedOn>=network.checkedOn);
+    applyLeague(localWins?local:network);
+    if(!network&&!local) $('#leagueStatus').textContent='No hay datos verificables disponibles. Importa una copia válida; no se usarán las fichas antiguas.';
+  }
+  function renderLeague(){
+    const snap=$('#leagueSnapshot');if(!snap)return;
+    const source=$('#dataSource');
+    if(!season){snap.innerHTML='<p>Sin copia de liga. Abre la FCB o importa un archivo de seguimiento.</p>';if(source)source.textContent='Sin datos de liga';return;}
+    const official=season.standings;
+    const date=league.canaryToday();
+    const days=(Date.parse(date)-Date.parse(season.checkedOn))/86400000;
+    const status=season.provenance==='ejemplo'?'EJEMPLO, no son datos reales':season.provenance==='historico'?'Histórico':season.provenance==='oficial'?'Copia de la FCB':'Copia contrastada';
+    const id=season.teamId;
+    let summary=`${status} · consulta ${fmt(season.checkedOn)} · actualización no instantánea`;
+    if(days>7)summary+=' · revisa la vigencia antes de entrenar';
+    const last=week.ownFinals[0];
+    const next=week.next;
+    const ownNext=next?`${esc(week.opponent)} · J${next.round} · ${fmt(next.date)}${next.time?' · '+esc(next.time):''} · ${next.homeId===id?'Local':'Visitante'}${next.venue?' · '+esc(next.venue):''}`:'Sin partido futuro con fecha en la copia disponible';
+    const todayText=next?.date===date?' (figura programado en la copia; confirma si ya se disputó)':'';
+    const results=week.roundResults.map(m=>`<li>${esc(resultLine(m))}</li>`).join('');
+    const nextRows=season.matches.filter(m=>(m.homeId===id||m.awayId===id)&&m.status==='programado'&&m.date>=date).sort((a,b)=>a.date.localeCompare(b.date)).map(m=>`<li>J${m.round} · ${fmt(m.date)} ${esc(m.time||'')} · ${esc(m.homeId===id?m.away+' (local)':m.home+' (visitante)')}</li>`).join('');
+    const rows=season.leagueTable.map(t=>`<tr><th scope="row">${t.rank}. ${esc(t.team)}</th><td>${t.played}</td><td>${t.wins}</td><td>${t.losses}</td><td>${t.pf}</td><td>${t.pa}</td><td>${t.points}</td></tr>`).join('');
+    snap.innerHTML=`<p><b>${esc(season.team)} · ${esc(season.competition)} · Grupo ${esc(season.group)} · ${esc(season.season)}</b></p>
+      <p><a href="${esc(season.url)}" target="_blank" rel="noopener noreferrer">${esc(season.source)}</a> · ${esc(summary)}</p>
+      <div class="league-grid">
+      <div><h4>Próximo partido</h4><p>${ownNext}${todayText}</p></div>
+      <div><h4>Última jornada cerrada</h4><p>${week.lastRound==null?'No consta cierre':`Jornada ${week.lastRound} · ${week.roundResults.length} resultados publicados`}</p><p><b>Último partido propio:</b> ${last?esc(resultLine(last))+' · '+fmt(last.date):'Sin marcador final publicado'}</p></div>
+      <div><h4>Acumulado de liga</h4><p>${official?`${official.rank?official.rank+'º · ':''}${tally(official)} · corte ${fmt(official.asOf)}`:'Sin clasificación oficial importada'}</p><p>${week.own.played?`${week.own.pf} a favor · ${week.own.pa} en contra · ${tally(week.own)} en los marcadores cargados`:'Sin marcadores propios para calcular puntos'}</p></div></div>
+      ${results?`<details><summary>Ver resultados de la jornada ${week.lastRound}</summary><ul>${results}</ul></details>`:''}
+      ${rows?`<details><summary>Ver clasificación del grupo</summary><div class="league-scroll"><table><thead><tr><th scope="col">Equipo</th><th scope="col">PJ</th><th scope="col">V</th><th scope="col">D</th><th scope="col">PF</th><th scope="col">PC</th><th scope="col">Pts</th></tr></thead><tbody>${rows}</tbody></table></div></details>`:''}
+      ${nextRows?`<details><summary>Ver calendario del equipo</summary><ul>${nextRows}</ul></details>`:''}
+      ${week.unresolved?`<p>Partidos propios pendientes o sin marcador publicado después de su fecha: ${week.unresolved}.</p>`:''}`;
+    if(source)source.textContent=summary;
+  }
+  async function importLeague(e){
+    const f=e.target.files?.[0];if(!f)return;
+    const message=$('#leagueStatus');
+    try{
+      if(f.size>1500000)throw new Error('El archivo supera 1,5 MB.');
+      const next=league.validate(JSON.parse(await f.text()));
+      if(next.checkedOn>league.canaryToday())throw new Error('La fecha de consulta no puede estar en el futuro.');
+      if(season&&(next.season!==season.season||next.group!==season.group||next.competition!==season.competition||next.teamId!==season.teamId||next.team!==season.team))throw new Error('El archivo pertenece a otro equipo, fase, grupo o temporada.');
+      if(season&&next.checkedOn<season.checkedOn)throw new Error('La copia es anterior a la activa.');
+      if(season&&season.provenance!=='ejemplo'&&next.provenance==='ejemplo')throw new Error('Un ejemplo no puede sustituir resultados reales.');
+      localStorage.setItem(league.key,JSON.stringify(next));applyLeague(next);message.textContent='Seguimiento validado, recalculado y guardado en este dispositivo.';
+    }catch(error){message.textContent='Sin cambios. '+error.message;}
+    finally{e.target.value='';}
   }
   function navigatePlus(view){
     $$('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.view === view));
@@ -153,14 +181,12 @@
     return `Al terminar esta consulta, devuelve una nota breve para guardar en Cancha. No incluyas nombres completos ni datos clínicos.\n\nNOTA DE SESIÓN\nTítulo: [situación]\nTipo: [entrenamiento | clima | formación | protección | especialista | familias]\nPrioridad: [baja | media | alta]\nHecho observable: [hecho, sin diagnóstico]\nPauta acordada: [acción]\nPróxima comprobación: [qué y cuándo]\nFuente o base: [dato, observación o recurso]\n\nSi aparece riesgo para un menor, indica que debe activarse el protocolo de protección del club.`;
   }
   function contextForChatGPT(question=''){
-    const matches = (state.matches || []).map(m => `${m.date} · ${m.opponent} · ${m.score} · ${m.read}`).join('\n') || 'No hay partes de partido registrados.';
-    const reports = app.reports.map(r => `${r.date} · ${r.opponent} · ${r.score || 'sin marcador'} · ${r.observation || 'sin observaciones'}`).join('\n') || 'Sin observaciones propias guardadas.';
-    const notes = app.sessionNotes.slice(0,12).map(n => `${n.date} · ${n.type}/${n.priority} · ${n.title}: ${n.body}`).join('\n') || 'Sin notas de sesión.';
-    const playerLines = Object.entries(app.players).map(([d,p]) => `Dorsal #${d}: ${p.goal || 'sin objetivo'}; observación: ${p.observation || 'sin observación'}; recomendación revisada: ${p.recommendation || 'pendiente'}`).join('\n') || 'Sin seguimiento individual.';
-    const rivalContext = rivalScout ? `\nSCOUTING ${rivalScout.team}: ${rivalScout.matches.map(r=>`${r.date || 'fecha no indicada'} · ${r.opponent} ${r.teamPoints}-${r.opponentPoints}`).join('; ')}. Referencias anotadoras del acta: ${rivalScout.signalsToVerify.map(s=>`#${s.dorsal} ${s.points} puntos`).join(', ')}. Rebotes, asistencias, recuperaciones y pérdidas no disponibles; los porcentajes de tiro de campo son incompletos. Fuentes: ${rivalScout.sourceFiles.join(', ')}.` : '\nSin datos de scouting del rival.';
-    const statContext = (pilot ? `\nDatos de equipo disponibles: clasificación ${pilot.classification?.rank ?? '—'}º, ${pilot.classification?.wins ?? '—'} victorias, ${pilot.classification?.losses ?? '—'} derrotas, ${pilot.classification?.played ?? '—'} partidos. Hay ${pilot.documentedMatches?.length ?? 0} partidos con estadísticas detalladas. No extrapoles las señales individuales a una valoración permanente.` : '') + rivalContext;
-    return `Eres el asistente de Cancha para el equipo ${app.team}, ${app.category}. Habla en español claro, con acciones concretas y adecuadas a la edad.\n\nCRITERIOS DE TRABAJO\n- Distingue dato comprobado, patrón, hipótesis y recomendación. Cita origen, fecha y límites de la muestra.\n- Revisa evolución del equipo, rivales y próximo partido cuando haya datos; nunca inventes estadísticas, actas ni normativa.\n- Propón tareas de entrenamiento para conceptos ya enseñados o que se puedan practicar antes del partido.\n- Usa normas oficiales FCB de la temporada y categoría. Si no tienes el documento aplicable, dilo.\n- Para jugadores propios usa únicamente dorsales y observaciones/estadísticas necesarias. No etiquetes ni diagnostiques menores. Para rivales prioriza patrones colectivos y datos públicos.\n- Ofrece pautas educativas de psicología deportiva y comunicación con familias; no hagas terapia. Ante posible abuso, violencia, discriminación o riesgo, prioriza el protocolo de protección del club y la persona delegada.\n- Cuando una consulta genere una pauta o acuerdo, termina con el bloque NOTA DE SESIÓN listo para que el entrenador lo revise y guarde.\n\nEQUIPO: ${app.team}\nCATEGORÍA: ${app.category}\nPRÓXIMO RIVAL: ${app.nextOpponent || 'pendiente de confirmar'}\nFECHA PRÓXIMO PARTIDO: ${app.nextMatchDate || 'pendiente de confirmar'}\n\nRESULTADOS ESTADÍSTICOS CARGADOS:\n${matches}${statContext}\n\nPARTES Y OBSERVACIONES DEL ENTRENADOR:\n${reports}\n\nNOTAS DE SESIÓN:\n${notes}\n\nSEGUIMIENTO INDIVIDUAL:\n${playerLines}\n\n${question ? `CONSULTA DEL ENTRENADOR:\n${question}` : 'Prepara un análisis de situación y pregunta por los datos que falten.'}`;
+    const official=season?.standings;
+    const next=week?.next;
+    const latest=week?.ownFinals[0];
+    return `Ayuda al entrenador de baloncesto formativo. Usa únicamente información colectiva. No infieras estilos ni diagnostiques.\nEquipo: ${app.team} · ${app.category}\nFuente: ${season?.url||'pendiente'} · corte ${season?.checkedOn||'pendiente'}\nPróximo: ${next?week.opponent+' · '+next.date+' · J'+next.round:'sin partido confirmado'}\nÚltimo resultado propio: ${latest?resultLine(latest):'pendiente'}\nAcumulado: ${official?tally(official):'sin clasificación oficial'}\nScout: ${league.prepare(week)}\nConsulta opcional: ${question||'Prepara dos objetivos de equipo para la próxima sesión.'}`;
   }
+  const protection=q=>/acos|maltrat|abuso|violencia|autoles|suicid|amenaz|discrimin|agresi/i.test(q);
   async function copyText(text){
     try { await navigator.clipboard.writeText(text); return true; }
     catch {
@@ -169,7 +195,8 @@
     }
   }
   async function sendToChatGPT(question=''){
-    const text = contextForChatGPT(question || $('#promptInput').value.trim());
+    if(protection(question||$('#promptInput').value))return toastPlus('No se copian consultas de protección. Usa el protocolo del club.');
+    const text = contextForChatGPT();
     const copied = await copyText(text);
     toastPlus(copied ? 'Contexto copiado. Esta acción no abre otra página.' : 'No se pudo copiar; revisa los permisos del portapapeles.');
   }
@@ -177,31 +204,29 @@
     const q=question.trim();
     if(!q){toastPlus('Escribe una consulta para el equipo.');return;}
     $('#promptInput').value=q;
-    const plan=rivalScout?.trainingPlan||[];
-    const own=pilot?.documentedMatches||[];
-    const ownAvg=own.length?Math.round(own.reduce((n,m)=>n+m.for,0)/own.length):null;
     const terms=q.toLocaleLowerCase('es');
-    let title='Lectura de los datos del equipo';
-    let intro=`${app.team}: ${pilot?.classification?.wins??'—'} victorias y ${pilot?.classification?.losses??'—'} derrotas en ${pilot?.classification?.played??'—'} partidos de clasificación. Hay ${own.length} actas detalladas${ownAvg!==null?`; promedio anotado en esas actas: ${ownAvg}`:''}.`;
+    let title='Lectura de los datos del equipo',intro='';
     let plans=[];
-    if(/entren|plan|prepar|partido|rival|felipe|estrateg|defen|rebote|presi/.test(terms)){
-      title=`Preparación para ${app.nextOpponent||'el próximo partido'}`;
-      if(rivalScout){
-        intro=`${rivalScout.team}: ${rivalScout.matches.map(m=>`${m.opponent} ${m.teamPoints}-${m.opponentPoints}`).join(' · ')}. En el acta disponible, los dorsales ${rivalScout.signalsToVerify.map(s=>`#${s.dorsal} anotó ${s.points}`).join(', ')}. Rebotes, asistencias y pérdidas no están disponibles; los porcentajes de tiro de campo son incompletos.`;
-        plans=plan;
-      }
-    } else if(/padre|madre|famil|minut|titular|queja|expectat/.test(terms)){
+    if(protection(terms)){
+      title='Protección: revisión humana prioritaria';
+      intro='No uses un plan táctico para resolver esta situación. Activa el protocolo de protección del club y consulta a su persona delegada. Si hay peligro inmediato, llama al 112. No copies el relato ni lo guardes en una nota deportiva.';
+    }else if(/padre|madre|famil|minut|titular|queja/.test(terms)){
       title='Pauta para hablar con la familia';
-      intro='Propón una conversación privada y breve. Escucha primero la preocupación, concreta los criterios generales de participación y centra la respuesta en objetivos entrenables. No compares a menores ni prometas minutos. Acuerda un siguiente paso y una fecha para revisarlo.';
-    } else if(/ansied|frustr|desmotiv|desplaz|acos|maltrato|triste|psicol/.test(terms)){
+      intro='Escucha, describe un hecho observable y acuerda una acción entrenable y una fecha para revisarla. No compares a menores ni prometas minutos.';
+    }else if(/ansied|frustr|desmotiv|triste|psicol|nervios/.test(terms)){
       title='Pauta educativa para el entrenador';
-      intro='Describe lo que has observado y cuándo ocurre; habla con la jugadora en privado, escucha sin diagnosticar y acuerda una conducta pequeña que podáis revisar. Si aparece riesgo, violencia, acoso o malestar persistente, activa el protocolo del club y consulta a la persona responsable.';
+      intro='Describe la conducta sin etiquetar. Pacta una acción controlable y revísala al acabar la sesión. Si el malestar persiste, busca orientación profesional a través del club.';
+    }else{
+      title=week?.opponent?`Preparación para ${week.opponent}`:'Preparación de fundamentos';
+      intro=league.prepare(week);
+      plans=[{title:'Recepción, apoyo y balance',duration:'18 min',evidence:'Propuesta transferible, no inferida del marcador.',blocks:['6 min: recepción y apoyo sin oposición','6 min: 3 contra 2 con presión gradual','6 min: juego reducido; contar salidas controladas sobre intentos']}];
     }
     const plansHtml=plans.map(p=>`<li><b>${esc(p.title)} · ${esc(p.duration)}:</b> ${esc(p.evidence)}<ul>${p.blocks.map(b=>`<li>${esc(b)}</li>`).join('')}</ul></li>`).join('');
-    const limits=rivalScout?`${rivalScout.matches.length} partidos únicos de la fuente local. Los campos de rebotes, asistencias y pérdidas del rival están incompletos; confirma acta, fecha y categoría antes de usar una conclusión.`:'El scouting detallado del rival no está cargado.';
-    $('#assistantAnswerBody').innerHTML=`<h3>${esc(title)}</h3><p>${esc(intro)}</p>${plansHtml?`<p><b>Tareas para repartir en las sesiones de la semana:</b></p><ul>${plansHtml}</ul>`:''}<p class="privacy-note"><b>Límites:</b> ${esc(limits)} Esto es una propuesta automática basada en los archivos locales; no consulta un modelo ChatGPT ni sustituye la revisión del entrenador.</p>`;
+    const limits='Orientación local; el marcador no prueba un estilo de juego.';
+    $('#assistantAnswerBody').innerHTML=`<h3>${esc(title)}</h3><p>${esc(intro)}</p>${plansHtml?`<ul>${plansHtml}</ul>`:''}<p class="privacy-note">${esc(limits)}</p>`;
     $('#assistantAnswer').hidden=false;
-    lastAnswer={title,body:`Consulta: ${q}\n\n${intro}\n\n${plans.map(p=>`${p.title} (${p.duration}): ${p.evidence}\n${p.blocks.join('\n')}`).join('\n\n')}\n\nLímites: ${limits}`,type:/padre|madre|famil|minut/.test(terms)?'familias':/ansied|frustr|desmotiv|desplaz|acos|maltrato|triste|psicol/.test(terms)?'clima':'entrenamiento'};
+    $('#saveAnswerNote').disabled=protection(terms);
+    lastAnswer=protection(terms)?null:{title,body:`${intro}\n\n${plans.map(p=>p.blocks.join(' · ')).join('\n')}`,type:'entrenamiento'};
     toastPlus('Respuesta preparada dentro de Cancha.');
   }
   function saveAnswerAsNote(){
@@ -270,12 +295,12 @@
   function saveSessionNote(){
     const item={title:$('#sessionTitle').value.trim()||'Nota de sesión',type:$('#sessionType').value,priority:$('#sessionPriority').value,body:$('#sessionBody').value.trim(),date:stamp(),escalated:$('#escalateSession').checked};
     if(!item.body){toastPlus('Pega o escribe la nota antes de guardarla');return;}
-    app.sessionNotes.unshift(item); if(item.escalated) app.escalations.unshift({...item});
-    persist(); $('#sessionTitle').value=''; $('#sessionBody').value=''; $('#escalateSession').checked=false; renderNotes(); renderManager(); toastPlus(item.escalated?'Nota guardada y compartida con coordinación.':'Nota revisada y guardada.');
+    app.sessionNotes.unshift(item); if(item.escalated) app.escalations.unshift({title:'Borrador local para revisar',type:item.type,priority:item.priority,body:'Pendiente de redactar y compartir un resumen colectivo por el canal del club.',date:item.date});
+    persist(); $('#sessionTitle').value=''; $('#sessionBody').value=''; $('#escalateSession').checked=false; renderNotes(); renderManager(); toastPlus(item.escalated?'Borrador guardado en este dispositivo. No se ha enviado a coordinación.':'Nota revisada y guardada.');
   }
   function renderNotes(){
     const box=$('#sessionNoteList'); if(!box)return;
-    box.innerHTML=app.sessionNotes.length?app.sessionNotes.map(n=>`<article class="saved-item"><div><strong>${esc(n.title)}</strong><small>${esc(n.date)} · ${esc(n.type)} · prioridad ${esc(n.priority)}${n.escalated?' · compartida':''}</small><p>${esc(n.body).replace(/\n/g,'<br>')}</p></div></article>`).join(''):'<p class="empty-state">Aún no hay notas guardadas.</p>';
+    box.innerHTML=app.sessionNotes.length?app.sessionNotes.map(n=>`<article class="saved-item"><div><strong>${esc(n.title)}</strong><small>${esc(n.date)} · ${esc(n.type)} · prioridad ${esc(n.priority)}${n.escalated?' · borrador local':''}</small><p>${esc(n.body).replace(/\n/g,'<br>')}</p></div></article>`).join(''):'<p class="empty-state">Aún no hay notas guardadas.</p>';
   }
   function renderManager(){
     const box=$('#escalationList'); if(!box)return;
@@ -294,21 +319,25 @@
     const today=$('#matchDate'); if(today && !today.value)today.value=new Date().toISOString().slice(0,10);
     if($('#nextOpponent'))$('#nextOpponent').textContent=app.nextOpponent||'Por confirmar';
     if($('#opponentName'))$('#opponentName').textContent=app.nextOpponent||'Pendiente de confirmar';
-    const read=$('#seasonRead'); if(read && pilot)read.textContent=`Muestra ${pilot.documentedMatches?.length||0} actas`;
-    const rec=$('#recommendationTitle'); if(rec)rec.textContent=rivalScout?`Preparar el partido contra ${rivalScout.team}`:(app.nextOpponent?'Preparar el partido siguiente':'Completar datos del próximo rival');
-    const recText=$('#recommendationText'); if(recText)recText.textContent=rivalScout?(rivalScout.matches.length?`${rivalScout.team}: ${rivalScout.matches.length} partidos locales cargados. Trabaja referencias anotadoras, rebote, balance y cuidado del balón; confirma el comportamiento en pista.`:`No hay acta estadística cargada de ${rivalScout.team}. Practica comunicación defensiva, rebote, balance y cuidado del balón; el scouting se completará cuando exista una fuente verificable.`):(app.nextOpponent?'Revisa los resultados disponibles y confirma el plan con el cuerpo técnico.':'No hay próximo rival verificado. Añádelo tras consultar el calendario oficial.');
-    const opponentPanel=$('.opponent-panel');
-    if(opponentPanel && rivalScout){const signal=$('.opponent-score strong',opponentPanel);if(signal)signal.textContent=rivalScout.matches.length?'Actas locales limitadas':'Scouting pendiente';const summary=$('p',opponentPanel);if(summary)summary.textContent=rivalScout.matches.length?`${rivalScout.team}: ${rivalScout.matches.length} partidos locales cargados. Usa los dorsales como referencias de observación, no como emparejamientos cerrados.`:`${rivalScout.team}: calendario confirmado, pero no hay acta ni estadísticas verificables en la carpeta.`;const action=$('button[data-prompt]',opponentPanel);if(action)action.dataset.prompt=`Prepara el partido contra ${rivalScout.team} con los datos disponibles y sus limitaciones.`;}
-    const matchMetric=$('#matchCount'); if(matchMetric && pilot?.classification)matchMetric.textContent=`${pilot.classification.played}*`;
+    const latest=week?.ownFinals[0], official=season?.standings, next=week?.next;
+    const read=$('#seasonRead');if(read)read.textContent=week?.lastRound==null?'Sin jornada cerrada':`Jornada ${week.lastRound} cerrada`;
+    const rec=$('#recommendationTitle');if(rec) rec.textContent=next?`Preparar el partido contra ${week.opponent}`:'Preparar fundamentos';
+    const recText=$('#recommendationText');if(recText)recText.textContent=league.prepare(week);
+    const panel=$('.opponent-panel');
+    if(panel){
+      $('.opponent-score strong',panel).textContent=week?.rival?.played?tally(week.rival):'Sin muestra del rival';
+      $('p',panel).textContent=league.prepare(week);
+      $('button[data-prompt]',panel).dataset.prompt='Prepara la próxima sesión con el seguimiento de liga.';
+    }
+    const matchMetric=$('#matchCount');if(matchMetric)matchMetric.textContent=official?.played??week?.own.played??'—';
     const statLabels=$$('.stats-row .metric');
-    if(statLabels[0]){ $('span',statLabels[0]).textContent='Partidos en clasificación'; $('small',statLabels[0]).textContent=pilot?`${pilot.documentedMatches?.length||0} con acta detallada`:'Datos locales pendientes'; }
-    const attendance=$('#attendance'); if(attendance)attendance.textContent='—';
+    if(statLabels[0]){ $('span',statLabels[0]).textContent='Partidos de liga'; $('small',statLabels[0]).textContent=official?'Clasificación importada':'Marcadores cargados'; }
+    if($('#attendance'))$('#attendance').textContent='—';
     if(statLabels[1]){ $('span',statLabels[1]).textContent='Asistencia'; $('small',statLabels[1]).textContent='Sin datos cargados'; }
-    if(statLabels[2] && pilot?.classification){ $('#streak').textContent=`${pilot.classification.wins}–${pilot.classification.losses}`; $('span',statLabels[2]).textContent='Balance oficial'; $('small',statLabels[2]).textContent='Clasificación local importada'; }
-    if(statLabels[3]){ $('span',statLabels[3]).textContent='Próximo rival'; }
-    const date=$('#nextDate'); if(date)date.textContent=app.nextMatchDate||'Fecha por confirmar';
-    const rivalInput=$('#nextRivalInput'); if(rivalInput)rivalInput.value=app.nextOpponent || '';
-    const rivalDate=$('#nextRivalDate'); if(rivalDate)rivalDate.value=app.nextMatchDate || '';
+    if(statLabels[2]){ $('#streak').textContent=official?`${official.wins}–${official.losses}`:'—'; $('span',statLabels[2]).textContent='Balance de liga'; $('small',statLabels[2]).textContent='Corte de la copia'; }
+    if($('#nextDate'))$('#nextDate').textContent=next?`${fmt(next.date)}${next.time?' · '+next.time:''}`:'Fecha por confirmar';
+    const training=$('#trainingPlans');if(training)training.innerHTML='<p>Elige una conducta colectiva del último partido, una tarea para practicarla y un indicador para la siguiente jornada. El marcador por sí solo no identifica la causa.</p>';
+    if($('#trainingScope'))$('#trainingScope').textContent=latest?`Último partido propio: ${fmt(latest.date)}`:'Sin acta cargada';
     const select=$('#ficheDorsal'); if(select){ const selected=select.value; select.innerHTML='<option value="">Selecciona dorsal</option>'+((state.players||[]).map(n=>`<option value="${Number(n)}">Dorsal #${Number(n)}</option>`).join('')); if(selected)select.value=selected; }
     renderPlayerFiches();
   }
@@ -322,7 +351,7 @@
   }
   function restoreBackup(){
     if(!confirm('Se restaurarán los partidos de demostración de Cancha. Las notas y fichas guardadas se conservarán.'))return;
-    if(pilot){state.matches=(pilot.documentedMatches||[]).map((m,i)=>({date:`Acta detallada ${i+1}`,opponent:m.opponent,score:`${m.for}–${m.against}`,result:m.result,read:'Estadística local importada; fecha por confirmar.'}));renderMatches();}
+    applyLeague(season);
     toastPlus('Datos de resultados restaurados desde el archivo local.');
   }
   function exportReports(){
@@ -344,35 +373,21 @@
     if(!Object.keys(app.players).length){toastPlus('No hay fichas para exportar.');return;}
     download('seguimiento_por_dorsal_canterbury.json',JSON.stringify({team:app.team,category:app.category,players:app.players},null,2),'application/json');
   }
-  function saveNextMatch(){
-    app.nextOpponent=$('#nextRivalInput').value.trim(); app.nextMatchDate=$('#nextRivalDate').value; persist(); renderAll(); makeWeeklyReport(); toastPlus('Informe actualizado con el rival y la fecha guardados.');
-  }
   function makeWeeklyReport(){
-    const report=$('#weeklyReport'); if(!report)return;
-    const opponent=app.nextOpponent||$('#nextRivalInput').value.trim();
-    if(!opponent){report.innerHTML='<p class="empty-state">Indica el rival tras comprobar el calendario oficial. No se generará scouting sin rival identificado.</p>';return;}
-    const detailed=pilot?.documentedMatches||[];
-    const avgFor=detailed.length?Math.round(detailed.reduce((s,m)=>s+m.for,0)/detailed.length):null;
-    const avgAgainst=detailed.length?Math.round(detailed.reduce((s,m)=>s+m.against,0)/detailed.length):null;
-    const turnovers=detailed.map(m=>m.team?.turnovers).filter(Number.isFinite);
-    const avgTurnovers=turnovers.length?Math.round(turnovers.reduce((a,b)=>a+b,0)/turnovers.length):null;
-    const latest=app.reports[0];
-    const tasks=[];
-    if(avgTurnovers!==null && avgTurnovers>=15)tasks.push('Practicar recepción, pase de seguridad y decisión bajo presión; el promedio de pérdidas procede de actas detalladas y la muestra es pequeña.');
-    if(detailed.some(m=>m.team?.freeAttempts>0 && m.team.freeMade/m.team.freeAttempts<0.5))tasks.push('Incluir rutina breve de tiros libres y registrar intentos y aciertos; los datos disponibles son limitados.');
-    tasks.push('Incorporar una tarea del entrenador conectada con lo practicado, y observar comunicación, balance defensivo y rebote.');
-    const strategy=rivalScout?.matchStrategy;
-    const strategyBlock=strategy?`<section class="match-strategy"><h4>Estrategia de enfrentamiento</h4><p><b>Objetivo:</b> ${esc(strategy.objective)}</p><p><b>Comparativa:</b></p><ul>${strategy.comparison.map(esc).map(t=>`<li>${t}</li>`).join('')}</ul><p><b>Inicio del partido:</b></p><ul>${strategy.openingPlan.map(esc).map(t=>`<li>${t}</li>`).join('')}</ul><p><b>Ajustes si ocurre:</b></p><ul>${strategy.ifThen.map(esc).map(t=>`<li>${t}</li>`).join('')}</ul><p><b>Observar y registrar:</b></p><ul>${strategy.observe.map(esc).map(t=>`<li>${t}</li>`).join('')}</ul><small>${esc(strategy.limits)}</small></section>`:'';
-    const venue=pilot?.nextMatch?.venue ? ` · ${pilot.nextMatch.venue}` : '';
-     report.innerHTML=`<h4>${esc(app.team)} · ${esc(opponent)} · ${esc(app.nextMatchDate||'fecha pendiente')}${esc(venue)}</h4><p><b>Datos propios:</b> clasificación ${pilot?.classification?`${pilot.classification.wins}-${pilot.classification.losses} en ${pilot.classification.played} partidos`:'pendiente'}; ${detailed.length} actas con estadísticas detalladas${avgFor!==null?`; promedio en esas actas ${avgFor} a favor y ${avgAgainst} en contra`:''}${avgTurnovers!==null?`; ${avgTurnovers} pérdidas por partido en la muestra`:''}.</p><p><b>Rival:</b> sin resultados recientes ni patrones verificados cargados en esta ficha. No se atribuyen fortalezas o debilidades.</p><p><b>Parte más reciente:</b> ${latest?`${esc(latest.opponent)}, ${esc(latest.score||'marcador pendiente')}. ${esc(latest.observation||'Sin observaciones registradas.')}`:'no hay parte propio guardado.'}</p><p><b>Prioridades de entrenamiento:</b></p><ul>${tasks.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>${strategyBlock}<p><b>Comprobaciones antes del partido:</b> confirmar fecha y categoría en la fuente oficial; revisar la normativa de temporada aplicable; elegir solo estrategias practicadas.</p><small>Este borrador usa los archivos estadísticos locales de Canterbury. Clasificación: ${pilot?.classification?.played ?? '—'} partidos; estadísticas detalladas: ${detailed.length} actas. Los campos colectivos incompletos se mantienen como límites de la muestra.</small><div class="form-actions"><button class="outline-btn" type="button" id="copyWeeklyReport">Copiar informe para ChatGPT</button></div>`;
-    if (rivalScout) {
-      const rivalResult=rivalScout.matches.length ? rivalScout.matches.map(r=>`${esc(r.date || 'fecha no indicada')} · ${esc(r.opponent)} ${r.teamPoints}-${r.opponentPoints}`).join(' · ') : 'sin acta estadística disponible';
-      const rivalSignals=rivalScout.signalsToVerify.length ? `Referencias a observar: ${rivalScout.signalsToVerify.map(s=>`#${s.dorsal} (${s.points} puntos)`).join(', ')}.` : 'No hay referencias individuales verificadas.';
-      report.innerHTML = report.innerHTML.replace('<p><b>Rival:</b> sin resultados recientes ni patrones verificados cargados en esta ficha. No se atribuyen fortalezas o debilidades.</p>', `<p><b>Estado del rival:</b> ${esc(rivalScout.team)} · ${rivalResult}. ${rivalSignals} No se atribuyen fortalezas o debilidades sin acta.</p><ul>${rivalScout.trainingPlan.map(p=>`<li><b>${esc(p.title)} (${esc(p.duration)}):</b> ${esc(p.evidence)} ${p.blocks.map(esc).join('; ')}</li>`).join('')}</ul>`);
-      report.innerHTML = report.innerHTML.replace('El análisis del rival requiere resultados o acta verificables.', 'El marcador y los dorsales anotadores están documentados. El análisis colectivo sigue limitado porque el acta no aporta varios campos estadísticos.');
-    }
-    $('#copyWeeklyReport').textContent='Copiar informe';
-    $('#copyWeeklyReport').onclick=async()=>{const copied=await copyText(report.innerText);toastPlus(copied?'Informe copiado. Cancha permanece abierta.':'No se pudo copiar el informe.');};
+    const report=$('#weeklyReport');if(!report)return;
+    week=currentWeek();
+    if(!season||!week){report.innerHTML='<p>Sin datos de liga para generar el informe.</p>';return;}
+    const n=week.next, last=week.ownFinals[0], a=season.standings;
+    const r=week.opponentFinals[0];
+    report.innerHTML=`<h4>${esc(season.team)} · ${esc(week.opponent||'rival sin confirmar')}${n?' · '+fmt(n.date):''}</h4>
+    <p><b>Última jornada cerrada:</b> ${week.lastRound==null?'Sin cierre verificado':`J${week.lastRound} con ${week.roundResults.length} resultados`}.</p>
+    <p><b>Último partido propio:</b> ${last?esc(resultLine(last))+' · '+fmt(last.date):'sin marcador disponible'}.</p>
+    <p><b>Acumulado:</b> ${a?esc(tally(a))+' · corte '+fmt(a.asOf):'sin clasificación oficial'}.</p>
+    <p><b>Rival:</b> ${r?`${esc(tally(week.rival))} en la copia; último partido: ${esc(resultLine(r))}.`:'No hay resultados identificados para el rival de este encuentro.'} ${esc(league.prepare(week))}</p>
+    <p><b>Tarea de pista:</b> comprobar con una observación propia qué necesita el equipo. Si no hay evidencia táctica, usar 3 contra 2 y registrar salidas controladas por intento. Cerrar preguntando qué ayudó a tomar una buena decisión bajo presión.</p>
+    <small>Fuente: ${esc(season.source)} · ${fmt(season.checkedOn)}. Solo estadísticas colectivas.</small>
+    <div class="form-actions"><button class="outline-btn" type="button" id="copyWeeklyReport">Copiar informe colectivo</button></div>`;
+    $('#copyWeeklyReport').onclick=async()=>{const copied=await copyText(report.innerText);toastPlus(copied?'Informe colectivo copiado.':'No se pudo copiar.');};
   }
   function download(name,content,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500);}
 

@@ -50,3 +50,29 @@ Publica esta carpeta en GitHub Pages. Desde Chrome o Edge en el teléfono, abre 
 ## Límites del piloto
 
 El análisis automático incluido es local y parte de los partidos que se carguen: no llama a una API de IA ni sincroniza un repositorio remoto del club. Para producción habría que añadir autenticación, permisos por entrenador, servidor, base de datos, repositorio de contenidos y una integración oficial con la API elegida. Las notas, estadísticas y materiales cargados se guardan en `localStorage` del navegador.
+
+## Seguimiento de liga (primera versión)
+
+En **Análisis → Seguimiento de liga**: próximo encuentro por fecha efectiva, resultados
+de la última jornada con los seis partidos cerrados, última acta propia y
+acumulado publicado por la FCB. Los aplazamientos no cuentan como derrotas ni se
+les atribuye un marcador. Si falta un resultado, el panel no lo inventa.
+
+Copia inicial: Canterbury School, Cadete Femenina Autonómica 2026/27,
+Liga Regular A (grupo FCB 5250), consultada el 11/12/2026 en el
+[calendario completo](https://gesdeportiva.fcbaloncesto.es/informe-calendario-6-5250/calendario)
+y en el [parte oficial](https://gesdeportiva.fcbaloncesto.es/informe-resultados-6-5250-28438-28439/resultados-clasificacion-proxima).
+Incluye 22 jornadas (132 partidos), 59 marcadores finales y la clasificación.
+Los ID compuestos del JSON son identificadores internos del seguimiento.
+No son identificadores federativos de equipos o encuentros.
+
+- La aplicación lee `data/league.json` al abrir. No afirma consultar la FCB en directo.
+- Para actualizar sin publicar código, exporta la copia colectiva, sustituye los
+  resultados y la clasificación contrastados, fija `checkedOn` y `standings.asOf`,
+  actualiza `closedRounds` solo con jornadas completas y reimporta el JSON.
+  Se conserva la copia anterior si hay un error; una copia anterior al corte
+  activo o de otra competición no sustituye la actual.
+- No incluyas actas nominativas, dorsales, datos de salud ni notas individuales
+  en las instantáneas de liga. El contexto externo se limita a cifras colectivas.
+- Validador del seguimiento: `node --test tools/league.test.cjs`. Es distinto del
+  validador histórico de biblioteca y PWA, que todavía no está certificado.
